@@ -129,6 +129,8 @@
   .tag.ok { background: var(--ok-bg); color: var(--ok); }
   .tag.due { background: var(--warn-bg); color: var(--warn); }
   .tag.free { background: var(--card-hi); color: var(--ice); }
+  .tag.eb { background: rgba(255, 128, 92, .18); color: #ffb49c; }
+  .in-field[readonly] { opacity: .65; }
   .ci {
     flex: none; width: 104px; border: 0; border-left: 1px solid var(--line); background: var(--card-hi);
     font-weight: 700; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px;
@@ -499,6 +501,9 @@ const FILTERS = [
   { k: 'due', label: 'Da pagare', test: g => !g.pagato && g.importo !== 0 }
 ];
 
+const isEB = g => g.fonte === 'Eventbrite';
+const hostLabel = h => norm(h) === 'eventbrite' ? 'Iscritti Eventbrite' : 'Ospiti di ' + h;
+
 function hosts() {
   const map = new Map();
   guests.forEach(g => { const k = norm(g.ospiteDi); if (k && !map.has(k)) map.set(k, g.ospiteDi); });
@@ -512,12 +517,12 @@ function render() {
   const tot = byHost.length;
   const inn = byHost.filter(g => g.checkin).length;
   const due = byHost.filter(g => !g.pagato && g.importo !== 0).length;
-  const cash = byHost.reduce((s, g) => s + (g.pagato && g.importo ? g.importo : 0), 0);
+  const cash = byHost.reduce((s, g) => s + (!isEB(g) && g.pagato && g.importo ? g.importo : 0), 0);
   $('stats').innerHTML =
     `<div class="stat"><b>${tot}</b><span>Invitati</span></div>` +
     `<div class="stat"><b>${inn}<small> / ${tot}</small></b><span>Entrati</span></div>` +
     `<div class="stat"><b>${due}</b><span>Da pagare</span></div>` +
-    `<div class="stat"><b>${money(cash)}</b><span>Incassato</span></div>`;
+    `<div class="stat"><b>${money(cash)}</b><span>Incassato da noi</span></div>`;
 
   // Filtri
   const hs = hosts();
@@ -526,10 +531,10 @@ function render() {
     `<button type="button" class="chip" data-filter="${f.k}" aria-pressed="${filter === f.k}">${f.label}<span class="n">${byHost.filter(f.test).length}</span></button>`
   ).join('') +
     `<select class="host${hostFilter ? ' active' : ''}" id="hostSel" aria-label="Filtra per organizzatore">` +
-    `<option value="">Tutti gli organizzatori</option>` +
-    hs.map(h => `<option value="${esc(h)}"${norm(h) === norm(hostFilter) ? ' selected' : ''}>Ospiti di ${esc(h)}</option>`).join('') +
+    `<option value="">Tutte le provenienze</option>` +
+    hs.map(h => `<option value="${esc(h)}"${norm(h) === norm(hostFilter) ? ' selected' : ''}>${esc(hostLabel(h))}</option>`).join('') +
     `</select>`;
-  $('hostList').innerHTML = hs.map(h => `<option value="${esc(h)}"></option>`).join('');
+  $('hostList').innerHTML = hs.filter(h => norm(h) !== 'eventbrite').map(h => `<option value="${esc(h)}"></option>`).join('');
 
   // Lista
   const q = norm($('q').value);
@@ -562,7 +567,7 @@ function rowHtml(g) {
   return `<li class="g${g.checkin ? ' in' : ''}" data-id="${esc(g.id)}">
     <button type="button" class="g-main" data-act="edit"${pending ? ' disabled' : ''}>
       <span class="name">${esc(g.nome)} <b>${esc(g.cognome)}</b></span>
-      <span class="meta"><span>Ospite di ${esc(g.ospiteDi)}</span>${payTag(g)}</span>
+      <span class="meta">${isEB(g) ? '<span class="tag eb">Eventbrite</span>' : `<span>Ospite di ${esc(g.ospiteDi)}</span>`}${payTag(g)}</span>
     </button>
     <button type="button" class="ci" data-act="checkin" aria-pressed="${g.checkin}"${pending ? ' disabled' : ''}>
       ${g.checkin ? '✓ Entrato' + (time(g.checkinAt) ? `<small>${time(g.checkinAt)}</small>` : '') : 'Check-in'}
@@ -683,8 +688,11 @@ function openEdit(g) {
   $('fCheckin').checked = g ? g.checkin : false;
   $('checkinRow').hidden = !g;
   $('saveMoreBtn').hidden = !!g;
-  $('delBtn').hidden = !g;
-  $('editNote').textContent = g && g.updatedAt ? 'Ultima modifica: ' + new Date(g.updatedAt).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  const eb = !!(g && isEB(g));
+  $('delBtn').hidden = !g || eb;
+  ['fNome', 'fCognome', 'fOspite'].forEach(id => { $(id).readOnly = eb; });
+  document.querySelector('[data-f="importo"]').hidden = eb;
+  $('editNote').textContent = eb ? 'Iscritto/a tramite Eventbrite: nome e importo arrivano da Eventbrite e qui non si modificano. ' + (g.updatedAt ? 'Ultimo aggiornamento: ' + new Date(g.updatedAt).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') : g && g.updatedAt ? 'Ultima modifica: ' + new Date(g.updatedAt).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   ['nome', 'cognome', 'ospiteDi', 'importo'].forEach(k => fieldErr(k, ''));
   $('edit').showModal();
   if (!g) setTimeout(() => $('fNome').focus(), 50);
@@ -796,7 +804,9 @@ function demoApi(action, p) {
       mk('Marco', 'Rossi', 'Lin', 0, false, true),
       mk('Xiaoyu', 'Zhang', 'Lin', 20, true, true),
       mk('Francesca', 'Conti', 'Paolo', 25, false, false),
-      mk('Hao', 'Wang', 'Paolo', null, false, false)
+      mk('Hao', 'Wang', 'Paolo', null, false, false),
+      Object.assign(mk('Luca', 'Ferri', 'Eventbrite', 20, true, false), { fonte: 'Eventbrite' }),
+      Object.assign(mk('Mei', 'Liu', 'Eventbrite', 20, true, true), { fonte: 'Eventbrite' })
     ];
   }
   return new Promise((resolve, reject) => setTimeout(() => {
