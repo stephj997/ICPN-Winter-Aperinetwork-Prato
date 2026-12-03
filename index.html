@@ -498,7 +498,8 @@ const FILTERS = [
   { k: 'all', label: 'Tutti', test: () => true },
   { k: 'todo', label: 'Da fare check-in', test: g => !g.checkin },
   { k: 'in', label: 'Entrati', test: g => g.checkin },
-  { k: 'due', label: 'Da pagare', test: g => !g.pagato && g.importo !== 0 }
+  { k: 'due', label: 'Da pagare', test: g => !g.pagato && g.importo !== 0 },
+  { k: 'free', label: 'Omaggio', test: g => g.importo === 0 }
 ];
 
 const isEB = g => g.fonte === 'Eventbrite';
