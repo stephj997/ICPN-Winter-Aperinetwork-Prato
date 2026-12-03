@@ -503,7 +503,7 @@ const FILTERS = [
 ];
 
 const isEB = g => g.fonte === 'Eventbrite';
-const hostLabel = h => norm(h) === 'eventbrite' ? 'Iscritti Eventbrite' : 'Ospiti di ' + h;
+const hostLabel = h => 'Aggiunto da: ' + h;
 
 function hosts() {
   const map = new Map();
@@ -528,13 +528,13 @@ function render() {
   // Filtri
   const hs = hosts();
   if (hostFilter && !hs.some(h => norm(h) === norm(hostFilter))) hostFilter = '';
-  $('filters').innerHTML = FILTERS.map(f =>
-    `<button type="button" class="chip" data-filter="${f.k}" aria-pressed="${filter === f.k}">${f.label}<span class="n">${byHost.filter(f.test).length}</span></button>`
-  ).join('') +
-    `<select class="host${hostFilter ? ' active' : ''}" id="hostSel" aria-label="Filtra per organizzatore">` +
-    `<option value="">Tutte le provenienze</option>` +
+  const chip = f => `<button type="button" class="chip" data-filter="${f.k}" aria-pressed="${filter === f.k}">${f.label}<span class="n">${byHost.filter(f.test).length}</span></button>`;
+  const hostSel =
+    `<select class="host${hostFilter ? ' active' : ''}" id="hostSel" aria-label="Aggiunto da">` +
+    `<option value="">Aggiunto da: tutti</option>` +
     hs.map(h => `<option value="${esc(h)}"${norm(h) === norm(hostFilter) ? ' selected' : ''}>${esc(hostLabel(h))}</option>`).join('') +
     `</select>`;
+  $('filters').innerHTML = chip(FILTERS[0]) + hostSel + FILTERS.slice(1).map(chip).join('');
   $('hostList').innerHTML = hs.filter(h => norm(h) !== 'eventbrite').map(h => `<option value="${esc(h)}"></option>`).join('');
 
   // Lista
